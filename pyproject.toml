@@ -1,0 +1,26 @@
+[project]
+name = "sampo-dynamics"
+version = "0.1.0"
+description = "WhatsApp PDF question-answering assistant"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "pydantic-settings>=2.6,<3.0",
+    "python-multipart>=0.0.18,<1.0",
+    "twilio>=9.4,<10.0",
+    "uvicorn[standard]>=0.32,<1.0",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.28,<1.0", "pytest>=8.3,<9.0", "pytest-asyncio>=0.24,<1.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

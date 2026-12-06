@@ -1,0 +1,7 @@
+# Runtime dependencies for the FastAPI WhatsApp service.
+# Keep these aligned with [project.dependencies] in pyproject.toml.
+fastapi==0.165.2
+pydantic-settings==2.16.4
+python-multipart==0.0.34
+twilio==9.14.0
+uvicorn[standard]==0.55.0

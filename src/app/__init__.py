@@ -1,0 +1,1 @@
+"""Sampo Dynamics application package."""
