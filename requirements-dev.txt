@@ -1,5 +1,4 @@
 # Developer tooling. Installs the runtime requirements too.
 -r requirements.txt
-httpx==0.29.0
 pytest==8.4.2
 pytest-asyncio==0.26.0

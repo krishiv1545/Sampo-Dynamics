@@ -20,6 +20,31 @@ uvicorn app.main:app --app-dir src --reload
 
 Check the service is running: `http://127.0.0.1:8000/healthz`
 
+## Local PDF QA
+
+Run from the project folder:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:QA_DEMO_ENABLED = "true"
+python -m uvicorn app.main:app --app-dir src --port 8001
+```
+
+Open [the QA chatbox](http://127.0.0.1:8001/qa). Send a PDF, then send a question. Keep the tunnel pointed at port 8000.
+
+For local mode, start Ollama and install the model named by `OLLAMA_ANSWER_MODEL`.
+
+- `pdf_extract.py` routes each page to native text, Docling layout, or OCR. For Docling routes, install `python -m pip install -e ".[ocr]"` first.
+- `conversation.py` stores extracted pages in SQLite and sends the current PDF and recent conversation to Groq or Ollama.
+- `QA_MAX_QUESTIONS=0` allows unlimited questions. A positive value caps successful answers per PDF.
+
+Set `ANSWER_BACKEND=api` and `GROQ_API_KEY` in `.env` for Groq, or set `ANSWER_BACKEND=local` for Ollama. Direct-context chat accepts up to 40,000 extracted characters per PDF.
+
+Open `/logs` on the running server to watch recent activity. Logs are stored in `logs/activity.log` and rotate at 5 MB. They include PDF filenames, routing decisions and timings.
+
+The log viewer has no authentication. Anyone who can reach the server, including through a public tunnel, can view it.
+
 ## Test with Twilio WhatsApp Sandbox
 
 1. Start the service using the command above.

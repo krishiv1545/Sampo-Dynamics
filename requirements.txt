@@ -5,3 +5,5 @@ pydantic-settings==2.16.4
 python-multipart==0.0.34
 twilio==9.14.0
 uvicorn[standard]==0.55.0
+httpx==0.29.0
+pypdf==6.21.4

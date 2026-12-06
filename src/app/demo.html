@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF QA test chat</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #e2e7eb; color: #172b3a; font: 1rem/1.45 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 36%); grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh;
+    max-width: 88rem; margin: auto; background: #edf1f4; }
+  header { grid-column: 1 / -1; }
+  #document { grid-column: 2; grid-row: 2 / 4; overflow-y: auto; background: #fff; border-left: 1px solid #cdd7df; padding: 1rem; overflow-wrap: anywhere; }
+  #document h2 { font-size: 1rem; margin: 0 0 .5rem; }
+  #document pre { white-space: pre-wrap; font: inherit; font-size: .875rem; }
+  @media (max-width: 700px) {
+    main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+    header { grid-column: 1; }
+    #document { grid-column: 1; grid-row: 3; max-height: 25vh; border-left: 0; border-top: 1px solid #cdd7df; }
+    form { grid-row: 4; }
+  }
+  header { background: #203847; color: #fff; padding: .85rem clamp(1rem, 4vw, 2rem); }
+  h1 { margin: 0; font-size: 1.2rem; }
+  header p { margin: .15rem 0 0; color: #d8e4ed; font-size: .875rem; }
+  #messages { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem;
+    overflow-y: auto; padding: 1.25rem clamp(.75rem, 4vw, 2rem); }
+  #empty { margin: auto; color: #415464; text-align: center; }
+  .bubble { max-width: min(85%, 44rem); padding: .6rem .85rem; background: #fff;
+    border: 1px solid #cdd7df; border-radius: .8rem .8rem .8rem .2rem; overflow-wrap: anywhere; }
+  .outgoing { align-self: flex-end; background: #dcecf9; border-color: #b9d0e4;
+    border-radius: .8rem .8rem .2rem .8rem; }
+  .error { background: #fff4ed; border-color: #dfb9a8; }
+  .message-text { margin: 0; white-space: pre-wrap; }
+  .meta { display: block; margin-top: .25rem; font-size: .75rem; color: #415464; }
+  details { margin-top: .5rem; }
+  details p { white-space: pre-wrap; }
+  summary { cursor: pointer; }
+  form { background: #fff; border-top: 1px solid #cdd7df; padding: .65rem clamp(.75rem, 4vw, 2rem); }
+  .compose-row, .attachment-row { display: flex; align-items: end; gap: .55rem; }
+  .attachment-row { align-items: center; margin-bottom: .4rem; }
+  .attachment-row span { min-width: 0; overflow-wrap: anywhere; font-size: .875rem; }
+  textarea, button { font: inherit; border: 1px solid #879aa9; border-radius: .45rem; min-height: 44px; }
+  textarea { flex: 1; min-width: 0; padding: .65rem; resize: vertical; max-height: 20vh; }
+  button { padding: .45rem .75rem; background: #eff4f8; color: #203847; cursor: pointer; }
+  button[type="submit"] { background: #214f70; color: #fff; border-color: #214f70; }
+  button:disabled { cursor: wait; opacity: .65; }
+  :focus-visible { outline: 3px solid #397eb0; outline-offset: 2px; }
+  #status { display: block; font-size: .875rem; color: #415464; }
+  #status:not(:empty) { margin-top: .4rem; }
+</style>
+<main>
+  <header>
+    <h1>PDF QA chat</h1>
+    <p>Local test chat</p>
+  </header>
+  <div id="messages" role="log" aria-label="Conversation" tabindex="0">
+    <p id="empty">Send a PDF, then ask a question about it.</p>
+  </div>
+  <aside id="document" aria-label="Extracted PDF text">
+    <h2>Extracted PDF text</h2>
+    <div id="document-content">No PDF uploaded yet.</div>
+  </aside>
+  <form id="composer">
+    <div class="attachment-row" id="attachment" hidden>
+      <span id="filename"></span>
+      <button type="button" id="remove">Remove</button>
+    </div>
+    <input id="pdf" name="pdf" type="file" accept="application/pdf,.pdf" hidden>
+    <div class="compose-row">
+      <button type="button" id="attach">Attach PDF</button>
+      <textarea id="question" name="question" rows="1" maxlength="2000"
+        placeholder="Type a message" aria-label="Message"></textarea>
+      <button type="submit">Send</button>
+    </div>
+    <span id="status" role="status"></span>
+  </form>
+</main>
+<script>
+  const form = document.querySelector("#composer");
+  const file = form.elements.pdf;
+  const question = form.elements.question;
+  const messages = document.querySelector("#messages");
+  const status = document.querySelector("#status");
+  const button = form.querySelector('[type="submit"]');
+  const attach = document.querySelector("#attach");
+  const attachment = document.querySelector("#attachment");
+  const remove = document.querySelector("#remove");
+  const filename = document.querySelector("#filename");
+  const empty = document.querySelector("#empty");
+  const documentContent = document.querySelector("#document-content");
+  const clock = new Intl.DateTimeFormat([], {hour: "numeric", minute: "2-digit"});
+
+  function scrollToLatest() {
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function show(text, kind, timing = "") {
+    empty.hidden = true;
+    const bubble = document.createElement("article");
+    bubble.className = "bubble " + kind;
+    const message = document.createElement("p");
+    message.className = "message-text";
+    message.textContent = text;
+    const meta = document.createElement("small");
+    meta.className = "meta";
+    const sender = kind === "outgoing" ? "You" : kind === "error" ? "Send failed" : "PDF assistant";
+    meta.textContent = [sender, clock.format(new Date()), timing].filter(Boolean).join(" · ");
+    bubble.append(message, meta);
+    messages.append(bubble);
+    scrollToLatest();
+    return bubble;
+  }
+
+  function syncAttachment() {
+    filename.textContent = file.files[0]?.name || "";
+    attachment.hidden = !file.files.length;
+  }
+
+  function showDocument(documentData) {
+    documentContent.replaceChildren();
+    if (!documentData) {
+      documentContent.textContent = "No PDF uploaded yet.";
+      return;
+    }
+    const title = document.createElement("strong");
+    title.textContent = documentData.filename;
+    documentContent.append(title);
+    for (const page of documentData.pages) {
+      const heading = document.createElement("h3");
+      heading.textContent = "Page " + page.page + " · " + page.extractor;
+      const text = document.createElement("pre");
+      text.textContent = page.text || "(No text extracted)";
+      documentContent.append(heading, text);
+    }
+  }
+  fetch("/qa/document").then(response => response.ok ? response.json() : null)
+    .then(showDocument).catch(() => {});
+
+  attach.addEventListener("click", () => file.click());
+  file.addEventListener("change", syncAttachment);
+  remove.addEventListener("click", () => {
+    file.value = "";
+    syncAttachment();
+    attach.focus();
+  });
+  question.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!button.disabled && !event.repeat) form.requestSubmit(button);
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const pdf = file.files[0];
+    const text = question.value.trim();
+    if (!pdf && !text) {
+      status.textContent = "Attach a PDF or enter a question.";
+      return;
+    }
+    if (pdf && text) {
+      status.textContent = "Send the PDF first, then send your question.";
+      return;
+    }
+    const payload = new FormData();
+    if (pdf) payload.set("pdf", pdf);
+    else payload.set("question", text);
+    show(pdf ? "PDF · " + pdf.name : text, "outgoing");
+    if (!pdf) question.value = "";
+    button.disabled = true;
+    attach.disabled = true;
+    remove.disabled = true;
+    status.textContent = pdf ? "Reading PDF…" : "Preparing an answer…";
+    try {
+      const response = await fetch("/qa/messages", {
+        method: "POST", headers: {"X-Local-QA": "1"}, body: payload,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || "The request failed.");
+      const reply = show(result.reply, "incoming", result.elapsed_ms + " ms");
+      if (result.document) showDocument(result.document);
+      if (result.pages) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Extraction details (" + result.extraction_ms + " ms)";
+        details.append(summary);
+        for (const page of result.pages) {
+          const row = document.createElement("p");
+          row.textContent = "Page " + page.page + " · " + page.extractor + "\n" + page.preview;
+          details.append(row);
+        }
+        reply.append(details);
+      }
+      if (result.cleanup_pending) show("The previous PDF is inactive. Its search data still needs cleanup.", "incoming");
+      if (pdf) file.value = "";
+      syncAttachment();
+    } catch (error) {
+      show(error.message, "error");
+    } finally {
+      button.disabled = false;
+      attach.disabled = false;
+      remove.disabled = false;
+      status.textContent = "";
+      scrollToLatest();
+    }
+  });
+</script>
+</html>

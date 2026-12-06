@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application logs</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; color: #172b3a; background: #edf1f4; }
+  main { max-width: 75rem; margin: auto; padding: 1rem; }
+  header { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  button, input { font: inherit; padding: .4rem; }
+  #events { background: white; border: 1px solid #cdd7df; padding: .75rem; }
+  article { border-bottom: 1px solid #d9e0e5; padding: .65rem 0; overflow-wrap: anywhere; }
+  article:last-child { border: 0; }
+  pre { white-space: pre-wrap; margin: .2rem 0; font: .85rem/1.4 ui-monospace, monospace; }
+  time { color: #415464; }
+</style>
+<main>
+  <header><h1>Application logs</h1><a href="/qa">Chat</a><button id="toggle">Pause</button><label>Filter <input id="filter" type="search" placeholder="Event, filename, or extractor"></label></header>
+  <p id="status" role="status">Loading…</p>
+  <div id="events" aria-label="Recent log events"></div>
+</main>
+<script>
+  const list = document.querySelector('#events');
+  const filter = document.querySelector('#filter');
+  const status = document.querySelector('#status');
+  const toggle = document.querySelector('#toggle');
+  let paused = false, events = [];
+  function render() {
+    const term = filter.value.toLowerCase();
+    list.replaceChildren();
+    for (const event of events.toReversed()) {
+      if (!JSON.stringify(event).toLowerCase().includes(term)) continue;
+      const item = document.createElement('article');
+      const heading = document.createElement('strong');
+      heading.textContent = event.event;
+      const time = document.createElement('time');
+      time.textContent = ' · ' + new Date(event.time).toLocaleString();
+      const fields = document.createElement('pre');
+      const {time: _, event: ignored, ...details} = event;
+      fields.textContent = JSON.stringify(details, null, 2);
+      item.append(heading, time, fields);
+      list.append(item);
+    }
+  }
+  async function refresh() {
+    if (paused) return;
+    try {
+      const response = await fetch('/logs/events', {cache: 'no-store'});
+      if (!response.ok) throw new Error('Could not load logs');
+      events = (await response.json()).events;
+      render();
+      status.textContent = 'Showing up to 300 recent events. Refreshes every 2 seconds.';
+    } catch (error) { status.textContent = error.message; }
+  }
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    toggle.textContent = paused ? 'Resume' : 'Pause';
+    if (paused) status.textContent = 'Live updates paused.';
+    else refresh();
+  });
+  filter.addEventListener('input', render);
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</html>

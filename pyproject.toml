@@ -9,10 +9,16 @@ dependencies = [
     "python-multipart>=0.0.18,<1.0",
     "twilio>=9.4,<10.0",
     "uvicorn[standard]>=0.32,<1.0",
+    "httpx>=0.28,<1.0",
+    "pypdf>=6,<7",
 ]
 
 [project.optional-dependencies]
-dev = ["httpx>=0.28,<1.0", "pytest>=8.3,<9.0", "pytest-asyncio>=0.24,<1.0"]
+dev = ["pytest>=8.3,<9.0", "pytest-asyncio>=0.24,<1.0"]
+ocr = ["docling[rapidocr]>=2,<3"]
+
+[tool.setuptools.package-data]
+app = ["demo.html", "logs.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
