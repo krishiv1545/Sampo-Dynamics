@@ -27,6 +27,7 @@ Run from the project folder:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+docker compose up -d
 $env:QA_DEMO_ENABLED = "true"
 python -m uvicorn app.main:app --app-dir src --port 8001
 ```
@@ -36,10 +37,10 @@ Open [the QA chatbox](http://127.0.0.1:8001/qa). Send a PDF, then send a questio
 For local mode, start Ollama and install the model named by `OLLAMA_ANSWER_MODEL`.
 
 - `pdf_extract.py` routes each page to native text, Docling layout, or OCR. For Docling routes, install `python -m pip install -e ".[ocr]"` first.
-- `conversation.py` stores extracted pages in SQLite and sends the current PDF and recent conversation to Groq or Ollama.
+- `conversation.py` stores extracted pages in SQLite. Qdrant indexes document chunks and retrieves relevant passages for each question. Groq or Ollama receives those passages and recent conversation.
 - `QA_MAX_QUESTIONS=0` allows unlimited questions. A positive value caps successful answers per PDF.
 
-Set `ANSWER_BACKEND=api` and `GROQ_API_KEY` in `.env` for Groq, or set `ANSWER_BACKEND=local` for Ollama. Direct-context chat accepts up to 40,000 extracted characters per PDF.
+Set `ANSWER_BACKEND=api` and `GROQ_API_KEY` in `.env` for Groq, or set `ANSWER_BACKEND=local` for Ollama. Ollama also creates embeddings in either mode. Re-upload PDFs indexed by an older version of the app.
 
 Open `/logs` on the running server to watch recent activity. Logs are stored in `logs/activity.log` and rotate at 5 MB. They include PDF filenames, routing decisions and timings.
 

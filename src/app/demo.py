@@ -78,15 +78,28 @@ def message(
         record("request.failed", error_type=type(exc).__name__)
         raise HTTPException(503, str(exc)) from exc
     except httpx.TimeoutException as exc:
+        service = "Qdrant" if (exc.request.url.host == settings.qdrant_url.host
+                               and exc.request.url.port == settings.qdrant_url.port) else (
+            "Ollama" if exc.request.url.host == settings.ollama_url.host
+            and exc.request.url.port == settings.ollama_url.port else "Model API"
+        )
         record("request.failed", error_type=type(exc).__name__, backend=settings.answer_backend)
         raise HTTPException(
-            504, "The local model or search service timed out. Check Ollama and Qdrant."
+            504, f"{service} timed out. Check that the service is running."
         ) from exc
     except httpx.HTTPError as exc:
+        url = exc.request.url
+        if url.host == settings.qdrant_url.host and url.port == settings.qdrant_url.port:
+            service = "Qdrant"
+        elif url.host == settings.ollama_url.host and url.port == settings.ollama_url.port:
+            service = "Ollama"
+        else:
+            service = "Model API"
         record("request.failed", error_type=type(exc).__name__, backend=settings.answer_backend,
+               service=service,
                status_code=exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None)
         raise HTTPException(
-            503, "The configured model service failed. Check the backend, model and API key."
+            503, f"{service} could not process the request. Check its status and configuration."
         ) from exc
 
 

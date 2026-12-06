@@ -28,18 +28,49 @@
   let paused = false, events = [];
   function render() {
     const term = filter.value.toLowerCase();
+    const open = new Set([...list.querySelectorAll('details[open]')].map(el => el.dataset.id));
     list.replaceChildren();
-    for (const event of events.toReversed()) {
-      if (!JSON.stringify(event).toLowerCase().includes(term)) continue;
+    const groups = new Map();
+    for (const event of events) {
+      if (!event.operation_id || !/^(pdf\.|chat\.)/.test(event.event)) continue;
+      if (!groups.has(event.operation_id)) groups.set(event.operation_id, []);
+      groups.get(event.operation_id).push(event);
+    }
+    for (const [id, group] of [...groups].reverse()) {
+      if (!JSON.stringify(group).toLowerCase().includes(term)) continue;
+      const first = group[0], last = group[group.length - 1];
+      const upload = first.event.startsWith('pdf.');
+      const finish = group.find(e => ['pdf.upload_complete', 'pdf.upload_failed', 'pdf.upload_rejected', 'chat.request_complete'].includes(e.event));
+      const routes = group.filter(e => e.event === 'pdf.route');
+      const evidence = group.find(e => e.event === 'chat.evidence');
       const item = document.createElement('article');
       const heading = document.createElement('strong');
-      heading.textContent = event.event;
+      heading.textContent = (upload ? 'PDF · ' : 'Question · ') + (first.filename || 'No document');
       const time = document.createElement('time');
-      time.textContent = ' · ' + new Date(event.time).toLocaleString();
-      const fields = document.createElement('pre');
-      const {time: _, event: ignored, ...details} = event;
-      fields.textContent = JSON.stringify(details, null, 2);
-      item.append(heading, time, fields);
+      time.textContent = ' · ' + new Date(first.time).toLocaleString();
+      const description = document.createElement('p');
+      const count = group.find(e => e.event === 'pdf.pages')?.page_count;
+      const chosen = finish?.extractors || routes.map(e => ({page: e.page, extractor: e.selected_extractor}));
+      const extractors = chosen.map(e => 'p.' + e.page + ' ' + e.extractor).join(', ');
+      const state = finish ? (finish.event === 'pdf.upload_failed' || finish.event === 'pdf.upload_rejected' ? 'Failed' : 'Complete') : (first.event === 'chat.no_document' ? 'No PDF' : 'In progress');
+      description.textContent = upload
+        ? [state, count !== undefined ? count + ' pages' : null, finish?.chunks !== undefined ? finish.chunks + ' chunks' : null, extractors || null, finish?.elapsed_ms !== undefined ? finish.elapsed_ms + ' ms' : null, finish?.error || finish?.reason || null].filter(Boolean).join(' · ')
+        : [state, first.backend, first.model, finish?.elapsed_ms !== undefined ? finish.elapsed_ms + ' ms' : null].filter(Boolean).join(' · ');
+      item.append(heading, time, description);
+      if (evidence) {
+        const details = document.createElement('details');
+        details.dataset.id = id;
+        details.open = open.has(id);
+        const summary = document.createElement('summary');
+        summary.textContent = 'Retrieved passages (' + evidence.passages.length + ')';
+        details.append(summary);
+        for (const passage of evidence.passages) {
+          const text = document.createElement('pre');
+          text.textContent = 'Page ' + passage.page + ' · score ' + passage.score.toFixed(3) + '\n' + passage.text;
+          details.append(text);
+        }
+        item.append(details);
+      }
       list.append(item);
     }
   }

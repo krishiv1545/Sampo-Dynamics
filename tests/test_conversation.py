@@ -4,6 +4,7 @@ import pytest
 from app.config import Settings
 from app.conversation import Conversation, ConversationError
 from app.pdf_extract import PageText
+from app.retrieval import Retrieval
 
 
 def test_upload_conversation_and_replacement(tmp_path, monkeypatch):
@@ -13,6 +14,12 @@ def test_upload_conversation_and_replacement(tmp_path, monkeypatch):
     monkeypatch.setattr("app.conversation.extract_pdf",
                         lambda data, **kwargs: [PageText(1, data.decode(), "text")])
     requests = []
+    indexed = {}
+    monkeypatch.setattr(Retrieval, "index", lambda self, client, doc, chunks: indexed.__setitem__(doc, chunks))
+    monkeypatch.setattr(Retrieval, "delete", lambda self, client, doc: indexed.pop(doc, None))
+    monkeypatch.setattr(Retrieval, "search", lambda self, client, doc, query: [
+        {**chunk, "score": 0.9} for chunk in indexed[doc]
+    ])
 
     def post(client, url, **kwargs):
         requests.append(kwargs["json"])
@@ -23,6 +30,7 @@ def test_upload_conversation_and_replacement(tmp_path, monkeypatch):
     chat.upload("alice", "one.pdf", b"Warranty is 90 days.")
     assert chat.document("alice")["pages"][0]["text"] == "Warranty is 90 days."
     assert chat.ask("alice", "How long?")["reply"] == "90 days, page 1."
+    assert "Warranty is 90 days." in requests[0]["messages"][0]["content"]
     chat.ask("alice", "What about that?")
     assert len(requests[1]["messages"]) == 4
     chat.upload("alice", "two.pdf", b"A different document.")
@@ -34,9 +42,11 @@ def test_upload_conversation_and_replacement(tmp_path, monkeypatch):
 
 def test_oversized_replacement_preserves_previous(tmp_path, monkeypatch):
     chat = Conversation(Settings(qa_database=tmp_path / "test.sqlite"))
+    monkeypatch.setattr(Retrieval, "index", lambda self, client, doc, chunks: None)
+    monkeypatch.setattr(Retrieval, "delete", lambda self, client, doc: None)
     monkeypatch.setattr("app.conversation.extract_pdf",
                         lambda data, **kwargs: [PageText(1, data.decode(), "text")])
     chat.upload("alice", "good.pdf", b"small")
     with pytest.raises(ConversationError):
-        chat.upload("alice", "large.pdf", b"x" * 40001)
+        chat.upload("alice", "large.pdf", b"x " * 150000)
     assert chat.document("alice")["filename"] == "good.pdf"
