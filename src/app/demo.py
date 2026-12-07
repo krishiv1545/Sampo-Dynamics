@@ -1,5 +1,4 @@
 from pathlib import Path
-from threading import Lock
 from uuid import UUID, uuid4
 
 import httpx
@@ -10,10 +9,9 @@ from app.config import Settings, get_settings
 from app.activity_log import record
 from app.pdf_extract import MAX_PDF_BYTES, ExtractionError, ExtractorUnavailable
 from app.qa import DocumentQA, QAError
-from app.conversation import Conversation, ConversationError
+from app.conversation import Conversation, ConversationError, operation
 
 router = APIRouter(prefix="/qa")
-operation = Lock()
 
 
 def local_demo(request: Request, settings: Settings = Depends(get_settings)) -> Settings:
