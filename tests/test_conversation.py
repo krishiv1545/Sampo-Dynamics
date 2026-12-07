@@ -50,3 +50,20 @@ def test_oversized_replacement_preserves_previous(tmp_path, monkeypatch):
     with pytest.raises(ConversationError):
         chat.upload("alice", "large.pdf", b"x " * 150000)
     assert chat.document("alice")["filename"] == "good.pdf"
+
+
+def test_truncated_answer_is_retried_without_saving_partial(tmp_path, monkeypatch):
+    chat = Conversation(Settings(qa_database=tmp_path / "test.sqlite", answer_backend="api", groq_api_key="test"))
+    monkeypatch.setattr("app.conversation.extract_pdf", lambda *a, **k: [PageText(1, "Seven items", "text")])
+    monkeypatch.setattr(Retrieval, "index", lambda *a: None)
+    monkeypatch.setattr(Retrieval, "search", lambda *a: [{"page": 1, "text": "Seven items", "score": 0.9}])
+    limits = []
+    def post(client, url, **kwargs):
+        limits.append(kwargs["json"]["max_completion_tokens"])
+        choice = {"finish_reason": "length" if len(limits) == 1 else "stop",
+                  "message": {"content": "partial" if len(limits) == 1 else "complete"}}
+        return httpx.Response(200, json={"choices": [choice]}, request=httpx.Request("POST", url))
+    monkeypatch.setattr(httpx.Client, "post", post)
+    chat.upload("alice", "list.pdf", b"pdf")
+    assert chat.ask("alice", "List the items")['reply'] == "complete"
+    assert limits == [2048, 4096]

@@ -36,7 +36,7 @@ Open [the QA chatbox](http://127.0.0.1:8001/qa). Send a PDF, then send a questio
 
 For local mode, start Ollama and install the model named by `OLLAMA_ANSWER_MODEL`.
 
-- `pdf_extract.py` routes each page to native text, Docling layout, or OCR. For Docling routes, install `python -m pip install -e ".[ocr]"` first.
+- `pdf_extract.py` routes each page to native text or Docling. If Docling OCR misses a scanned page, RapidOCR reads the rendered page. Install the OCR tools with `python -m pip install -e ".[ocr]"`.
 - `conversation.py` stores extracted pages in SQLite. Qdrant indexes document chunks and retrieves relevant passages for each question. Groq or Ollama receives those passages and recent conversation.
 - `QA_MAX_QUESTIONS=0` allows unlimited questions. A positive value caps successful answers per PDF.
 

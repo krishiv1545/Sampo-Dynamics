@@ -53,11 +53,11 @@ def test_mixed_pdf_routes_scanned_page_to_ocr():
 
     def ocr(data, enabled):
         assert enabled and len(PdfReader(BytesIO(data)).pages) == 1
-        return "Scanned text"
+        return "Scanned text from this image-based PDF page."
 
     pages = extract_pdf(buffer.getvalue(), structured=ocr)
     assert [(p.number, p.extractor) for p in pages] == [(1, "text"), (2, "docling-ocr")]
-    assert pages[1].text == "Scanned text"
+    assert pages[1].text == "Scanned text from this image-based PDF page."
 
 
 async def test_latest_document_and_question_limit(tmp_path, monkeypatch):
